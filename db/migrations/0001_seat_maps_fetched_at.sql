@@ -1,0 +1,1 @@
+ALTER TABLE "seat_maps" ADD COLUMN "fetched_at" bigint DEFAULT 0 NOT NULL;

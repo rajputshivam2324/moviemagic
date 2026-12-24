@@ -32,9 +32,10 @@ export interface CityOption {
 }
 
 /** fresh = checked recently · refreshing = usable data shown while a live fetch runs
- *  · loading = first visit to this city, nothing cached yet · failed = the source did not answer */
+ *  · loading = first visit to this city, nothing cached yet · failed = the source did not answer
+ *  · old = this host only reads, and what it has is over 3 hours old or missing */
 export interface Freshness {
-  state: "fresh" | "refreshing" | "loading" | "failed";
+  state: "fresh" | "refreshing" | "loading" | "failed" | "old";
   checkedAt: number | null; // unix ms
 }
 
@@ -149,8 +150,8 @@ export interface SeatMap {
   areas: SeatArea[]; // back row first; the screen is after the last row
 }
 export type SeatMapResult =
-  | { state: "ok"; map: SeatMap }
-  | { state: "unavailable"; reason: "not-offered" | "busy" | "started" | "free-seating" };
+  | { state: "ok"; map: SeatMap; saved?: boolean } // saved: collected earlier, not read for this visitor
+  | { state: "unavailable"; reason: "not-offered" | "busy" | "started" | "free-seating" | "no-copy" };
 
 export interface OfferCard {
   id: string;

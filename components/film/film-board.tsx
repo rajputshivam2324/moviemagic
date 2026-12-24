@@ -342,7 +342,9 @@ export function FilmBoard({
       ) : (
         <div className={cn(s.empty, pending && s.pending)}>
           <h2 className="type-title text-3xl">
-            {film.freshness.state === "failed" || gaveUp === where ? `We could not get shows in ${film.city.name}` : `No shows listed in ${film.city.name} for this day`}
+            {film.freshness.state === "failed" || gaveUp === where ? `We could not get shows in ${film.city.name}` : film.freshness.state === "old" && !film.freshness.checkedAt
+                ? `We have not collected ${film.city.name} shows for this day yet`
+                : `No shows listed in ${film.city.name} for this day`}
           </h2>
           <p>Shows that have already started are left out. You can also pick another city at the top of the page.</p>
           <div className="flex flex-wrap gap-3">

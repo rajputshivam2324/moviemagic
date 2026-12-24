@@ -57,6 +57,8 @@ function Waiting({ data, children }: { data: HomeData; children: React.ReactNode
       ? `We could not fetch ${city.name}`
       : films.length
         ? `${films.length} films in ${city.name} this week`
+        : freshness.state === "old" && !freshness.checkedAt
+          ? `We do not have ${city.name} yet`
         : `No shows listed in ${city.name} today`;
   const body = loading
     ? "The booking sites take a little time to answer. This page fills in by itself."
@@ -64,6 +66,8 @@ function Waiting({ data, children }: { data: HomeData; children: React.ReactNode
       ? "The booking sites did not answer. Try again, or pick another city."
       : films.length
         ? "Their posters have not been listed yet. The films are below."
+        : freshness.state === "old" && !freshness.checkedAt
+          ? "Pick another city: the biggest ones are collected every few hours."
         : "Pick another city, or check back later today.";
   return (
     <>

@@ -82,7 +82,7 @@ export async function persistBmsOffers(raw: BmsOfferRaw[]): Promise<{ ingested: 
   return { ingested, unparsed, skipped };
 }
 
-if (import.meta.main) {
+if (process.argv[1]?.endsWith("bms-offers.ts")) {
   // re-read the stored rows with today's rules (the raw text is kept in name and notes)
   const rows = await db.select().from(schema.offers).where(like(schema.offers.id, "bms-%"));
   await persistBmsOffers(

@@ -1,5 +1,5 @@
 // The one Postgres connection pool. Any Postgres works (Neon in production).
-import { attachDatabasePool } from "@vercel/functions";
+import { attachDatabasePool } from "@vercel/functions/db-connections";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import * as schema from "./schema";

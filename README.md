@@ -8,10 +8,14 @@ takes no payments and links only to each seller's front page.
 ## What works
 
 - **Cities across India**, from District's city list. Delhi NCR is one city.
-- **One source of shows: District.** A page shows what is in the database at once and,
-  if it is older than 20 minutes, refreshes it in the background (`lib/live/refresh.ts`).
-- **Seat availability** (`GET /api/seats/<showId>`): read from District when someone opens
-  a show, kept 60 seconds, one request shared by simultaneous visitors. It holds no seats.
+- **One source of shows: District.** A page shows what is in the database at once. Run
+  locally, data older than 20 minutes is refreshed in the background (`lib/live/refresh.ts`).
+  **The hosted site (`VERCEL` set) never asks District for showtimes, prices or seats:** it shows what the collector,
+  a scheduled job on Google Cloud, stored, with its age. Up to 3 hours old is normal there.
+- **Seat availability** (`GET /api/seats/<showId>`): run locally, read from District when
+  someone opens a show and kept 60 seconds. Hosted, the map the `seats` job stored is shown
+  if it is under an hour old, with its age; otherwise the visitor picks a class and a number
+  of seats. It holds no seats.
 - **Discounts per place** (`lib/engine/market.ts`, runs in the browser and on the server):
   District, PVR, BookMyShow and the cinema's own site, with a PVR counter as an extra option. For a gift card it states the seller,
   the face value to buy, the price, what is left to pay and whether a balance is kept.
@@ -66,6 +70,7 @@ Cashback counts in that figure although it arrives later.
     npm run ingest -- --city mumbai --days 7
     npm run ingest:bms                       # BookMyShow offers; needs a real Chrome, never scheduled
     npm run cron -- shows|offers|nightly     # the scheduled jobs
+    npm run cron -- seats                    # seat maps for coming shows: at most 60 requests, 1.5 s apart
     npm run test:engine && npm run test:stress && npm run test:live && npm run test:refresh
     npm run test:budget -- 500               # two Doomsday tickets for three people, on real data
 
@@ -73,10 +78,9 @@ Cashback counts in that figure although it arrives later.
 
 ## Schedule
 
-`deploy/crontab` (IST): showtimes hourly from 07:00 to 23:00, a nightly job at 01:35, 02:35 and 03:35. Gift card discounts and offers run once a day from
-`deploy/systemd` (a user timer: a run missed while the laptop is off or asleep happens as soon as it is back).
-Neither is installed automatically;
-edit `APP` and `PATH` first.
+Google Cloud Run (`deploy/gcp`) collects showtimes, prices and seat maps; a laptop timer
+(`deploy/systemd`) reads gift card discounts once a day. Times and set-up are in
+`docs/08-deploy.md`. `deploy/crontab` is a spare for running the showtime jobs at home.
 
 District has an hourly request allowance (`ingest/budget.ts`, 1,200) shared by cron and
 visitors: cron takes at most 70% of it and seat maps at most 50%. A full pass over the

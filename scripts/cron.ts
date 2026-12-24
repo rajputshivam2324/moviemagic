@@ -1,4 +1,5 @@
-// npm run cron -- shows|offers|nightly
+// npm run cron -- shows|offers|nightly|seats
+import "./cjs-require";
 import { isJob, JOBS, runJob } from "../lib/live/jobs";
 
 const job = process.argv[2] ?? "";

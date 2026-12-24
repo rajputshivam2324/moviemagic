@@ -105,7 +105,7 @@ export async function scrapePvrOffers(): Promise<{ ingested: number; unparsed: n
   return { ingested, unparsed, skipped };
 }
 
-if (import.meta.main) {
+if (process.argv[1]?.endsWith("pvr-offers.ts")) {
   const r = await scrapePvrOffers();
   console.log(`pvr offers feed: ingested=${r.ingested} unparsed=${r.unparsed} skipped=${r.skipped}`);
   const rows = await db.select().from(schema.offers).where(like(schema.offers.id, "pvr-feed-%"));

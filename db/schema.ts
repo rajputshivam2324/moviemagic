@@ -182,10 +182,12 @@ export const requestBudget = pgTable("request_budget", {
   used: integer("used").notNull().default(0),
 });
 
-// a District seat map, kept for a minute so visitors share one request
+// a District seat map, kept until the show starts. A process that may ask District
+// does so again after expiresAt; the hosted site shows it for an hour from fetchedAt
 export const seatMaps = pgTable("seat_maps", {
   showId: text("show_id").primaryKey(),
   result: jsonb("result").$type<SeatMapResult>().notNull(),
+  fetchedAt: ms("fetched_at").notNull().default(0), // when District last answered; 0 = no known time
   expiresAt: ms("expires_at").notNull(),
 });
 

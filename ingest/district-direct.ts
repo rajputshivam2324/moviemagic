@@ -149,7 +149,7 @@ export function districtSeatRef(link: string | null): SeatRef | null {
   }
 }
 
-export async function districtSeatLayout(ref: SeatRef, at: Place, cityKey: string, day: string): Promise<unknown> {
+export async function districtSeatLayout(ref: SeatRef, at: Place, cityKey: string, day: string, attempts?: number): Promise<unknown> {
   const body = JSON.stringify({
     cinemaId: Number(ref.cinemaId), sessionId: ref.sessionId, screenOnTop: true, freeSeating: false, screenFormat: "2D",
     moviecode: ref.movieCode, config: { socialDistancing: 1 }, contentId: Number(ref.contentId), cityKey,
@@ -157,7 +157,7 @@ export async function districtSeatLayout(ref: SeatRef, at: Place, cityKey: strin
   });
   const text = await sourceFetch(
     "district", `${BASE}/gw/consumer/movies/v1/select-seat?${GLOBAL.replace("ANDROIDAPPINSIDER", "web")}`,
-    () => ({ method: "POST", headers: headers(at), body }), "seats",
+    () => ({ method: "POST", headers: headers(at), body }), "seats", attempts,
   );
   return JSON.parse(text);
 }

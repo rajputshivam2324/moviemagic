@@ -8,6 +8,7 @@ import { blockSource, claim, extendLock, markShows, readStates, release, stateKe
 import { BudgetSpent, SourceBlocked } from "@/ingest/source-fetch";
 import { newStats, OutOfTime, type FetchContext, type FetchStats } from "./context";
 import { fetchDistrictCity } from "./district-city";
+import { mayAskDistrict } from "./host";
 import type { Freshness } from "@/lib/data/view-types";
 
 const HEARTBEAT_MS = 30_000;
@@ -69,15 +70,16 @@ async function run(city: CityRow, day: string, owner: string, deadline?: number)
   }
 }
 
-/** LIVE_FETCH=off serves the database only: for UI work and tests. */
-const liveFetchOff = () => process.env.LIVE_FETCH?.toLowerCase() === "off";
+// on a host that only reads, prices this recent are normal: the collector comes
+// round every few hours
+const SAVED_MS = 3 * 3_600_000;
 
 /** Fetch now and wait (cron and CLI). Null when fresh, already being fetched or not fetchable. */
 export async function refreshNow(
   citySlug: string, day: string, opts: { force?: boolean; deadline?: number; maxAgeMs?: number } = {},
 ): Promise<RunResult | null> {
   const city = await getCityRow(citySlug);
-  if (!fetchable(city) || !bookableDays().includes(day)) return null;
+  if (!mayAskDistrict() || !fetchable(city) || !bookableDays().includes(day)) return null;
   const owner = await claim(stateKey(city.slug, day), opts);
   return owner ? run(city, day, owner, opts.deadline) : null;
 }
@@ -88,13 +90,14 @@ export async function freshness(citySlug: string, days: string[], known?: Map<st
   const allowed = new Set(bookableDays());
   const wanted = days.filter((d) => allowed.has(d));
   if (!city || !wanted.length) return { state: "fresh", checkedAt: null };
+  if (!mayAskDistrict()) return saved(known ?? (await readStates(wanted.map((day) => stateKey(city.slug, day)))));
   if (!fetchable(city)) return { state: "failed", checkedAt: null };
   const keys = wanted.map((day) => stateKey(city.slug, day));
   const states = known ?? (await readStates(keys));
   const now = Date.now();
   const recent = (row?: StateRow) => row?.okAt != null && now - row.okAt < TTL_MS;
   // if nobody will ask District, stale data cannot improve: say "failed", never "loading" for ever
-  const idle = !keys.every((key) => recent(states.get(key))) && (liveFetchOff() || (await unavailableSources()).has("district"));
+  const idle = !keys.every((key) => recent(states.get(key))) && (await unavailableSources()).has("district");
   return summarise(
     keys.map((key): StateRow | undefined => {
       const row = states.get(key);
@@ -103,6 +106,14 @@ export async function freshness(citySlug: string, days: string[], known?: Map<st
     }),
     now,
   );
+}
+
+/** Nobody here will fetch, so there is nothing to wait for and nothing failed:
+ *  only how old the collected data is. */
+function saved(states: Map<string, StateRow>): Freshness {
+  const stamps = [...states.values()].map((r) => r.okAt ?? r.showsAt).filter((t): t is number => t != null);
+  const checkedAt = stamps.length ? Math.min(...stamps) : null;
+  return { state: checkedAt != null && Date.now() - checkedAt < SAVED_MS ? "fresh" : "old", checkedAt };
 }
 
 /** Read only: which of these days have never had data written. */
@@ -132,7 +143,7 @@ function inBackground(work: () => Promise<unknown>): void {
 export async function ensureFresh(citySlug: string, ...days: string[]): Promise<Freshness> {
   const city = await getCityRow(citySlug);
   const allowed = new Set(bookableDays());
-  if (!fetchable(city) || liveFetchOff()) return freshness(citySlug, days);
+  if (!fetchable(city) || !mayAskDistrict()) return freshness(citySlug, days);
   const wanted = days.filter((d) => allowed.has(d));
   const states = await readStates(wanted.map((day) => stateKey(city.slug, day)));
   let claimed = false;

@@ -138,10 +138,10 @@ await db.insert(schema.fetchState).values({ key: `district:testville:${day}`, ok
 process.env.LIVE_FETCH = "off";
 reset();
 const f = await ensureFresh("testville", day);
-ok(calls.length === 0 && f.state === "failed" && f.checkedAt != null, "off: stale data is served and reported, nothing asked", f);
+ok(calls.length === 0 && f.state === "old" && f.checkedAt != null, "off: old data is served with its age, nothing asked", f);
 await db.update(schema.fetchState).set({ okAt: Date.now() });
 ok((await ensureFresh("testville", day)).state === "fresh", "off: recent data is fresh");
-ok((await ensureFresh("testville", dayIST(3))).state === "failed" && calls.length === 0, "off: nothing cached is 'failed', not 'loading'");
+ok((await ensureFresh("testville", dayIST(3))).state === "old" && calls.length === 0, "off: nothing cached is not 'loading'");
 delete process.env.LIVE_FETCH;
 
 // hourly budget
@@ -216,7 +216,7 @@ ok((await showListing("pvr-only")) === null && (await cityListings("testville", 
 
 process.env.LIVE_FETCH = "off";
 await db.delete(schema.seatMaps);
-ok((await seats(show.showId)).body.reason === "busy", "off and nothing cached: busy");
+ok((await seats(show.showId)).body.reason === "no-copy", "off and nothing cached: no copy, and no promise that waiting helps");
 delete process.env.LIVE_FETCH;
 await seats(show.showId);
 await db.update(schema.seatMaps).set({ expiresAt: Date.now() - 1000 });
@@ -319,10 +319,10 @@ await db.insert(schema.clicks).values({ showId: "old-clicked", channel: "DISTRIC
 await deleteEndedShows();
 const left = (await db.select({ id: schema.shows.id }).from(schema.shows).where(like(schema.shows.id, "old-%"))).map((x) => x.id);
 ok(left.join() === "old-clicked", "ended shows removed unless clicked or reported", left);
-await db.insert(schema.seatMaps).values([{ showId: "old-map", result: { state: "unavailable", reason: "busy" }, expiresAt: ago }, { showId: "new-map", result: { state: "unavailable", reason: "busy" }, expiresAt: Date.now() }]).onConflictDoNothing();
+await db.insert(schema.seatMaps).values([{ showId: "old-map", result: { state: "unavailable", reason: "busy" }, expiresAt: ago }, { showId: show.showId, result: { state: "unavailable", reason: "busy" }, expiresAt: ago }]).onConflictDoNothing();
 await deleteOldSeatMaps();
 const maps = (await db.select().from(schema.seatMaps)).map((m) => m.showId);
-ok(!maps.includes("old-map") && maps.includes("new-map"), "old seat maps are removed", maps);
+ok(!maps.includes("old-map") && maps.includes(show.showId), "maps of started or unknown shows are removed, coming ones kept", maps);
 
 // ---- /go: only ever a front page ----
 const { GET: go } = await import("../app/go/[showId]/route");
@@ -425,6 +425,75 @@ ok(runs.length === 2 && runs.every((x) => x.ok !== -1 && x.finishedAt), "a kille
 const cut = await refreshNow("testville", day, { force: true, deadline: Date.now() - 1 });
 const [state] = await db.select().from(schema.fetchState).where(eq(schema.fetchState.key, `district:testville:${day}`));
 ok(!!cut?.outOfTime && state.lockedUntil === 0 && !state.failedAt, "a fetch cut off by its deadline frees its lock and blames nobody", [cut, state]);
+
+// ---- the hosted site only reads ----
+const { collectSeats } = await import("../lib/live/seats");
+const { sourceFetch } = await import("../ingest/source-fetch");
+await clearState();
+await db.delete(schema.seatMaps);
+await db.delete(schema.jobRuns);
+const coming = (await cityListings("testville")).filter((x) => x.startsAt > Date.now() && !x.showId.startsWith("bulk-"));
+const seen = coming.find((x) => x.chain === "PVR_INOX" && x.format === "2D")!;
+const map = { state: "ok" as const, map: { checkedAt: Date.now() - 12 * 60_000, cols: 1, areas: [] } };
+await db.insert(schema.seatMaps).values({ showId: seen.showId, result: map, fetchedAt: map.map.checkedAt, expiresAt: 0 });
+process.env.VERCEL = "1";
+reset();
+const hosted = await seats(seen.showId);
+ok(hosted.body.state === "ok" && hosted.body.saved === true && hosted.body.map.checkedAt === map.map.checkedAt, "hosted: a 12-minute-old map is shown, marked as saved", hosted.body);
+await db.update(schema.seatMaps).set({ fetchedAt: Date.now() - 61 * 60_000 });
+ok((await seats(seen.showId)).body.reason === "no-copy", "hosted: a map over an hour old is not shown");
+ok((await refreshNow("testville", day, { force: true })) === null, "hosted: no forced fetch");
+ok((await ensureFresh("testville", day)).state === "old", "hosted: no data is 'old', never 'loading' or 'failed'");
+await db.insert(schema.fetchState).values({ key: `district:testville:${day}`, okAt: Date.now() - 2 * 3_600_000 });
+ok((await ensureFresh("testville", day)).state === "fresh", "hosted: two hours old is normal");
+for (const job of ["shows", "nightly", "seats"] as const) {
+  const result = await runJob(job, 60_000);
+  ok(result.summary.includes("this host does not fetch") && !result.summary.includes("ERROR"), `hosted: the ${job} job skips District`, result.summary);
+}
+const gate = await sourceFetch("district", "https://www.district.in/movies", () => ({})).then(() => "sent", (e: Error) => e.message);
+ok(gate.includes("does not fetch"), "hosted: the last gate refuses a District request", gate);
+ok(calls.length === 0, "hosted: not one request left this process", calls);
+delete process.env.VERCEL;
+
+// ---- scheduled seat maps, against the fake District ----
+const { pickShows } = await import("../lib/live/pick-seats");
+const at = Date.now();
+const cand = (showId: string, city: string, cinemaId: string, filmShows: number, more: object = {}) => ({ showId, city, cinemaId, filmShows, startsAt: at + 3_600_000, fetchedAt: null as number | null, ...more });
+const picked = pickShows(
+  [
+    cand("a1", "a", "c1", 9), cand("a2", "a", "c1", 9), cand("a3", "a", "c1", 9), cand("a4", "a", "c2", 5),
+    cand("b1", "b", "c3", 1, { fetchedAt: at - 60_000 }), cand("b2", "b", "c4", 1), cand("b3", "b", "c5", 9, { fetchedAt: at - 3_600_000 }),
+    cand("soon", "b", "c6", 99, { startsAt: at + 60_000 }), cand("far", "b", "c7", 99, { startsAt: at + 9 * 3_600_000 }),
+  ],
+  at, 20,
+);
+ok(picked.join() === "a1,b3,a2,b2,a4,b1", "seat choice: cities take turns, busy films first, two a cinema, fresh maps last, window kept", picked);
+ok(pickShows([cand("x", "a", "c1", 1), cand("y", "a", "c2", 1)], at, 1).length === 1, "seat choice: never more than asked for");
+
+// the 403 above left this process cooling down: move the clock past it
+const clock = Date.now;
+Date.now = () => clock() + 31 * 60_000;
+// the fake shows are tomorrow: bring them into the window, in a popular city
+await db.delete(schema.seatMaps);
+await db.delete(schema.shows).where(like(schema.shows.id, "bulk-%"));
+await db.update(schema.cinemas).set({ city: "mumbai" });
+await db.update(schema.shows).set({ startsAt: Date.now() + 3 * 3_600_000 });
+await clearState();
+reset();
+const run1 = await collectSeats(Date.now() + 60_000, 2);
+const stored = await db.select().from(schema.seatMaps);
+ok(run1 === "asked=2 stored=2" && count("select-seat") === 2 && stored.length === 2 && stored.every((m) => m.fetchedAt > 0), "the seats job reads and stores what it was allowed", [run1, calls]);
+reset();
+ok((await collectSeats(Date.now() + 10_000)).includes("out of time") && calls.length === 0, "it starts nothing it could not finish in time", calls);
+await db.delete(schema.seatMaps);
+mode = "refuse";
+reset();
+const run2 = await collectSeats(Date.now() + 60_000, 3).then(() => "resolved", (e: Error) => e.message);
+ok(count("select-seat") === 1 && run2.includes("refused") && (await blockedSources()).has("district"), "it stops at the first refusal", [run2, calls]);
+reset();
+ok((await collectSeats(Date.now() + 60_000)).includes("refusing") && calls.length === 0, "and asks nothing while District refuses", calls);
+mode = "ok";
+Date.now = clock;
 
 await (db as unknown as { $client: pg.Pool }).$client.end();
 await holder.end();

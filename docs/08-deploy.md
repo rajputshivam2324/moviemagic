@@ -8,7 +8,7 @@ Next.js settings. Before pressing Deploy, add these environment variables:
 | Name | Value | Needed |
 |---|---|---|
 | `DATABASE_URL` | the Neon **pooled** connection string | yes |
-| `CRON_SECRET` | any long random text (`openssl rand -hex 32`) | yes, or the scheduled jobs are refused |
+| `CRON_SECRET` | any long random text (`openssl rand -hex 32`) | only for `/api/cron` |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | from Clerk | no; without them the site has no sign-in |
 
 They are the same names as in `.env.local`, which is never committed. After changing one, redeploy.
@@ -23,37 +23,53 @@ bot can lie about its name, so also switch on Vercel's own check, which is free:
 2. Bot Protection → **Challenge**. AI Bots → **Deny**.
 3. Review Changes → Publish.
 
-Google and other verified crawlers are not challenged. Afterwards check in Firewall that the
-`/api/cron/...` calls from cron-job.org still get through; if not, add a rule that bypasses that path.
+Google and other verified crawlers are not challenged.
 
-## 3. Scheduled jobs (cron-job.org)
+## 3. Who collects the data
 
-Create one cron job per row, time zone Asia/Kolkata:
+The live site on Vercel only reads the database. It never asks District, whatever the traffic is
+(District refuses Vercel's servers). Two collectors write to the same Neon database:
 
-| URL | When |
-|---|---|
-| `https://moviemagic-eta.vercel.app/api/cron/offers` | 06:30, 12:30, 17:30 |
-| `https://moviemagic-eta.vercel.app/api/cron/shows` | 07:00 to 23:00, every 2 hours |
-| `https://moviemagic-eta.vercel.app/api/cron/nightly` | 01:35, 02:35, 03:35 |
+| Collector | Job | When (IST) |
+|---|---|---|
+| Google Cloud Run, Mumbai | `shows`: showtimes and prices, 10 cities, today and tomorrow | hourly, 07:00 to 23:00 |
+| | `seats`: up to 60 seat maps for popular films starting soon | :10, :30 and :50, 08:00 to 22:59 |
+| | `nightly`: city list, all 7 days, clean-up | 01:35, 02:35, 03:35 |
+| Your laptop (`deploy/systemd`) | `offers`: gift card discounts, PVR's offer list | once a day, or when it is next on |
 
-In each job's advanced settings add the header `Authorization` with the value
-`Bearer <CRON_SECRET>`. The answer is `202 {"started":"..."}` at once: cron-job.org hangs up
-after 30 seconds, so the work goes on after the reply. A 401 means the header is wrong. Whether
-the work itself succeeded is in the `job_runs` table and in Vercel's logs.
+Gift cards stay on the laptop because Woohoo and others refuse cloud servers.
+If a site refuses a collector (HTTP 403 or 429), that collector leaves it alone for 30 minutes,
+then 2 hours, then 12. Do not route around a refusal with proxies or changing addresses.
 
-**Known limit, seen 25 Dec 2026:** run from Vercel, the offers job was refused (HTTP 403) by PVR,
-Woohoo, Gyftr, Magicpin and Dealzy; only Hubble and 16Arena answered. If District refuses as well
-(a `district@vercel:blocked` row in `fetch_state`), `shows` and `nightly` do nothing there either.
-Those sites do answer a home connection, so `deploy/crontab` on a home computer is what keeps the
-data fresh; it writes to the same database, and refusals are tracked separately for each. Do not
-route around a refusal: ask the site for access instead.
+### Google Cloud
 
-## 4. Check after the first deploy
+    PROJECT=<project id> bash deploy/gcp/deploy.sh
 
-- Open a show page and see that the seat map loads. District may refuse Vercel's servers even
-  though it accepts a home connection. If so, change `regions` in `vercel.json` from `sin1`
-  (Singapore, next to the database) to `bom1` (Mumbai) and deploy again.
-- Press "Test run" on the offers job at cron-job.org, then look at Vercel's log.
+Run it again after changing job code. It needs, once: the Run, Artifact Registry, Secret Manager and
+Cloud Scheduler services; a Docker repository `moviemagic` in `asia-south1`; the secret
+`moviemagic-database-url`; and the service accounts `moviemagic-collector` (may read that one
+secret) and `moviemagic-scheduler` (may start these jobs). Three schedules is what Google gives
+free per billing account.
+
+    gcloud run jobs execute moviemagic-shows --region asia-south1 --wait     # run one now
+    gcloud scheduler jobs pause moviemagic-seats --location asia-south1      # stop one
+
+If the Neon password changes, add a new version of the secret and change `DATABASE_URL` on Vercel
+and in `.env.local`.
+
+### Laptop
+
+    cp deploy/systemd/* ~/.config/systemd/user/
+    systemctl --user daemon-reload && systemctl --user enable --now moviemagic-giftcards.timer
+    journalctl --user -u moviemagic-giftcards      # how it went
+
+`deploy/crontab` is the old way of running `shows` and `nightly` at home: a spare, not installed.
+`/api/cron/<job>` still exists for clean-up over HTTP and needs `Authorization: Bearer <CRON_SECRET>`.
+
+## 4. Is it healthy?
+
+    select job, to_timestamp(started_at/1000), ok, left(summary, 200) from job_runs order by id desc limit 10;
+    select * from fetch_state where key like '%blocked';
 
 ## Plan
 

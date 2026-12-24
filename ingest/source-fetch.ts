@@ -2,6 +2,7 @@
 // out, counted against the hourly budget, with a timeout and two polite retries.
 // If a source turns us away (403/429) we stop asking it altogether for a while.
 import { takeRequest, BudgetSpent, type SourceName } from "./budget";
+import { mayAskDistrict } from "../lib/live/host";
 
 export { BudgetSpent, type SourceName } from "./budget";
 
@@ -41,9 +42,11 @@ async function inSlot<T>(source: SourceName, use: "seats" | undefined, fn: () =>
 }
 
 /** Response body as text. Throws after the retries are spent. */
-export async function sourceFetch(source: SourceName, url: string, init: () => RequestInit, use?: "seats"): Promise<string> {
+export async function sourceFetch(source: SourceName, url: string, init: () => RequestInit, use?: "seats", attempts = 3): Promise<string> {
+  // the last gate: whatever called, a host that only reads sends District nothing
+  if (source === "district" && !mayAskDistrict()) throw new Error("district: this host does not fetch");
   let lastError = "";
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     if (attempt) await new Promise((r) => setTimeout(r, 600 * attempt));
     try {
       const out = await inSlot(source, use, async () => {

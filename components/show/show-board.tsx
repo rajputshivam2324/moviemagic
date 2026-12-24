@@ -71,7 +71,7 @@ function onNewMap(picks: Picks, hall: Hall, showId: string, qty: number, area?: 
   return { hall, ids: picks.ids.filter((id) => !gone.includes(id)), said, centre: picks.centre };
 }
 
-function Ago({ at }: { at: number }) {
+function Ago({ at, words = false }: { at: number; words?: boolean }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     setNow(Date.now());
@@ -79,13 +79,16 @@ function Ago({ at }: { at: number }) {
     return () => clearInterval(id);
   }, [at]);
   const seconds = Math.max(0, Math.round((now - at) / 1000));
-  return <>{seconds < 90 ? `${seconds} s` : `${Math.round(seconds / 60)} min`} ago</>;
+  const minutes = Math.round(seconds / 60);
+  if (words) return <>{minutes < 1 ? "just now" : `${minutes} ${minutes === 1 ? "minute" : "minutes"} ago`}</>;
+  return <>{seconds < 90 ? `${seconds} s` : `${minutes} min`} ago</>;
 }
 
 const WHY: Record<Extract<Seats, { status: "unavailable" }>["reason"], string> = {
   "not-offered": "We cannot read a seat map for this cinema, so choose a class and a number of seats.",
   busy: "We could not load the seat map just now, so choose a class and a number of seats.",
   "free-seating": "Seats here are not numbered, so choose a class and a number of seats.",
+  "no-copy": "We have no recent seat map for this show, so choose a class and a number of seats. The booking site shows which are free.",
   started: "This show has started, so there is no seat map.",
 };
 
@@ -358,7 +361,11 @@ export function ShowBoard({
                 Best {size === 1 ? "seat" : `${size} together`}
               </button>
               <p className={m.checked}>
-                {map ? (
+                {map && seats.status === "ok" && seats.saved ? (
+                  <span>
+                    Seats as of <Ago at={map.checkedAt} words />. Check again on the booking site before you pay.
+                  </span>
+                ) : map ? (
                   <>
                     <span>
                       Seats checked <Ago at={map.checkedAt} />

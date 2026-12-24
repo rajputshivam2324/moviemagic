@@ -398,7 +398,7 @@ export async function persistGcDeals(rows: GcRow[]): Promise<{ updated: number }
   return { updated };
 }
 
-if (import.meta.main) {
+if (process.argv[1]?.endsWith("gc-deals.ts")) {
   const { updated, skipped, report } = await refreshGcDeals();
   console.log(report.join("\n"));
   const all = await db.select().from(schema.gcDeals);

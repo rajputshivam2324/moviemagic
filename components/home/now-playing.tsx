@@ -167,7 +167,9 @@ function Empty({ city, freshness }: { city: CityOption; freshness: Freshness }) 
     <p className="np-empty-text">
       {freshness.state === "failed"
         ? `We could not get the film list for ${city.name}. Use Try again above.`
-        : `No films are listed in ${city.name} today.`}
+        : freshness.state === "old" && !freshness.checkedAt
+          ? `We have not collected films for ${city.name} yet.`
+          : `No films are listed in ${city.name} today.`}
     </p>
   );
 }

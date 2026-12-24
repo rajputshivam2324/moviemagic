@@ -15,13 +15,15 @@ import { budgetShare, deleteOldBudgets } from "@/ingest/budget";
 import { SourceBlocked } from "@/ingest/source-fetch";
 import { refreshNow } from "./refresh";
 import { LOCK_MS, extendLock, unlock } from "./state";
-import { deleteOldSeatMaps } from "./seats";
+import { collectSeats, deleteOldSeatMaps } from "./seats";
+import { mayAskDistrict } from "./host";
 
-export const JOBS = ["shows", "offers", "nightly"] as const;
+export const JOBS = ["shows", "offers", "nightly", "seats"] as const;
 export type Job = (typeof JOBS)[number];
 export const isJob = (s: string): s is Job => (JOBS as readonly string[]).includes(s);
 
-const MINUTES: Record<Job, number> = { shows: 45, offers: 10, nightly: 120 };
+const MINUTES: Record<Job, number> = { shows: 45, offers: 10, nightly: 120, seats: 4 };
+const NOT_HERE = "skipped: this host does not fetch";
 
 export interface JobResult {
   job: Job;
@@ -45,6 +47,7 @@ const DISTRICT_CRON_AGE_MS = 3 * 3_600_000;
 const CRON_SHARE = 0.7; // of each hour's budget; the rest is for visitors
 
 async function refreshPopular(days: string[], deadline: number, log: Log): Promise<void> {
+  if (!mayAskDistrict()) return void log.lines.push(`shows: ${NOT_HERE}`);
   for (const day of days)
     for (const city of POPULAR) {
       if (Date.now() >= deadline) return outOfTime(log, `${city.slug} ${day}`);
@@ -101,8 +104,14 @@ const WORK: Record<Job, (deadline: number, log: Log) => Promise<void>> = {
     await attempt("pvr offers", log, pvrOffers);
   },
 
+  seats: async (deadline, log) => {
+    await attempt("seat maps", log, async () => (mayAskDistrict() ? await collectSeats(deadline) : NOT_HERE));
+    await attempt("cleanup", log, async () => `maps of started shows removed=${await deleteOldSeatMaps()}`);
+  },
+
   nightly: async (deadline, log) => {
     await attempt("cities", log, async () => {
+      if (!mayAskDistrict()) return NOT_HERE;
       // at most a third of what is left, so a short run still reaches the shows
       const r = await refreshCities(Date.now() + Math.min(15 * 60_000, (deadline - Date.now()) / 3));
       return `total=${r.total} looked=${r.looked} pending=${r.pending} failed=${r.failed}`;

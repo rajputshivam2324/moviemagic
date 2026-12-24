@@ -99,7 +99,11 @@ export function FreshnessLine({
   const text =
     freshness.state === "failed"
       ? `Could not refresh. ${checked}`
-      : freshness.state === "loading"
+      : freshness.state === "old"
+        ? freshness.checkedAt
+          ? `${checked} They may have changed since.`
+          : `We have not collected ${cityName} yet.`
+        : freshness.state === "loading"
         ? gaveUp
           ? `Still waiting on ${cityName}.`
           : `Getting today's shows for ${cityName}.`

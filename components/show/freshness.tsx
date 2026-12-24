@@ -120,6 +120,7 @@ export function FreshnessLine({
   let text: string;
   if (current.state === "loading" && !hasData) text = "Getting today's prices from the booking sites. This can take a minute.";
   else if (current.state === "failed") text = at === null ? (hasData ? "We could not check for newer prices." : "We could not get prices from the booking site.") : `We could not get new prices. These were checked ${age}.`;
+  else if (current.state === "old") text = at === null ? "We have not collected these prices yet." : `Prices checked ${age}. Check them on the booking site before you pay.`;
   else if (busy) text = age === null ? "Checking prices now." : `Checking for newer prices. These were checked ${age}.`;
   else text = age === null ? "Prices not checked yet." : `Prices checked ${age}.`;
 
@@ -129,7 +130,7 @@ export function FreshnessLine({
         {(busy || retrying) && <span aria-hidden className="size-2.5 shrink-0 animate-pulse rounded-full bg-ink" />}
         <span>
           {text}
-          {old ? " The price may have changed since then." : ""}
+          {old && current.state !== "old" ? " The price may have changed since then." : ""}
         </span>
       </span>
       {current.state === "failed" && (
