@@ -11,13 +11,14 @@
 import { eq } from "drizzle-orm";
 import { db, schema, now } from "../db/client";
 import { dayIST, dayStartIST } from "../lib/format";
+import { HOST_TAG } from "./budget";
 import { forget } from "../lib/live/context";
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
 
 /** A seller that answers 403 or 429 is not asked again until the next day. */
 async function get(url: string): Promise<string> {
-  const key = `gc:${new URL(url).hostname}:blocked`;
+  const key = `gc${HOST_TAG}:${new URL(url).hostname}:blocked`;
   const [held] = await db.select().from(schema.fetchState).where(eq(schema.fetchState.key, key));
   if (held && held.lockedUntil > Date.now()) throw new Error(`refused us today, not asking again: ${url}`);
   const res = await fetch(url, { headers: { "user-agent": UA, "accept-language": "en-IN", accept: "text/html" }, redirect: "follow" });

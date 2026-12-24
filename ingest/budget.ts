@@ -6,6 +6,10 @@ import { db, schema } from "../db/client";
 
 export type SourceName = "pvr" | "district";
 
+/** Part of every "refused us" key. A refusal is about the server that asked:
+ *  Vercel being turned away must not stop the home computer's cron. */
+export const HOST_TAG = process.env.VERCEL ? "@vercel" : "";
+
 // PVR: unknown real limit; it blocked us after roughly 300 requests in four minutes.
 export const HOURLY_BUDGET: Record<SourceName, number> = { pvr: 100, district: 1200 };
 

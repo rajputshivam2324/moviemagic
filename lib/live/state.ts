@@ -1,7 +1,7 @@
 // Cache bookkeeping per source, city and day: who may fetch, and how old the data is.
 import { and, inArray, isNull, lt, or, eq, gt } from "drizzle-orm";
 import { db, schema } from "@/db/client";
-import { spentSources, type SourceName } from "@/ingest/budget";
+import { HOST_TAG, spentSources, type SourceName } from "@/ingest/budget";
 import type { Freshness } from "@/lib/data/view-types";
 
 export const TTL_MS = 20 * 60_000;
@@ -12,10 +12,8 @@ export const LOCK_MS = 2 * 60_000; // a running fetch renews it; a dead one free
 /** Shows come from District only. */
 export const stateKey = (city: string, day: string) => `district:${city}:${day}`;
 
-// PVR is still read for its offer list, so it can refuse us too. A refusal is about
-// the server that asked: Vercel being turned away must not stop the home computer's cron.
-const HOST = process.env.VERCEL ? "@vercel" : "";
-const blockKey = (source: SourceName) => `${source}${HOST}:blocked`;
+// PVR is still read for its offer list, so it can refuse us too
+const blockKey = (source: SourceName) => `${source}${HOST_TAG}:blocked`;
 
 /** A source that turned us away is left alone by every process on this host: 30 minutes,
  *  then 2 hours, then 12 hours if it keeps happening within two days. */

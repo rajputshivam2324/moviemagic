@@ -41,9 +41,12 @@ In each job's advanced settings add the header `Authorization` with the value
 after 30 seconds, so the work goes on after the reply. A 401 means the header is wrong. Whether
 the work itself succeeded is in the `job_runs` table and in Vercel's logs.
 
-`shows` and most of `nightly` read District. If District refuses Vercel (the `district@vercel:blocked`
-row in `fetch_state`), those two do nothing there, and `deploy/crontab` on a home computer has to
-keep the showtimes fresh; it writes to the same database.
+**Known limit, seen 25 Dec 2026:** run from Vercel, the offers job was refused (HTTP 403) by PVR,
+Woohoo, Gyftr, Magicpin and Dealzy; only Hubble and 16Arena answered. If District refuses as well
+(a `district@vercel:blocked` row in `fetch_state`), `shows` and `nightly` do nothing there either.
+Those sites do answer a home connection, so `deploy/crontab` on a home computer is what keeps the
+data fresh; it writes to the same database, and refusals are tracked separately for each. Do not
+route around a refusal: ask the site for access instead.
 
 ## 4. Check after the first deploy
 
