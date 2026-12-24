@@ -1,0 +1,10 @@
+[Unit]
+Description=MovieMagic: gift card discounts once a day, or as soon as the laptop is on
+
+[Timer]
+OnCalendar=*-*-* 06:30:00 Asia/Kolkata
+# missed while off: runs at the next login; missed while asleep: runs on waking
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -73,8 +73,9 @@ Cashback counts in that figure although it arrives later.
 
 ## Schedule
 
-`deploy/crontab` (IST): showtimes hourly from 07:00 to 23:00, offers at 06:30, 12:30 and
-17:30, a nightly job at 01:35, 02:35 and 03:35. It is not installed automatically;
+`deploy/crontab` (IST): showtimes hourly from 07:00 to 23:00, a nightly job at 01:35, 02:35 and 03:35. Gift card discounts and offers run once a day from
+`deploy/systemd` (a user timer: a run missed while the laptop is off or asleep happens as soon as it is back).
+Neither is installed automatically;
 edit `APP` and `PATH` first.
 
 District has an hourly request allowance (`ingest/budget.ts`, 1,200) shared by cron and

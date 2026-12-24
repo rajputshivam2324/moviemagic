@@ -1,0 +1,14 @@
+[Unit]
+Description=MovieMagic: read today's gift card discounts
+# waking up without internet: try again every 10 minutes, a few times
+StartLimitIntervalSec=3h
+StartLimitBurst=6
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/Downloads/moviemagic
+Environment=PATH=%h/.nvm/versions/node/v22.20.0/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/env npm run -s cron -- offers
+Restart=on-failure
+RestartSec=10min
+TimeoutStartSec=15min
