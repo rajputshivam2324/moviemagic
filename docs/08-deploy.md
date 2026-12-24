@@ -24,29 +24,33 @@ bot can lie about its name, so also switch on Vercel's own check, which is free:
 3. Review Changes → Publish.
 
 Google and other verified crawlers are not challenged. Afterwards check in Firewall that the
-`/api/cron/...` calls still get through; if not, add a rule that bypasses that path.
+`/api/cron/...` calls from cron-job.org still get through; if not, add a rule that bypasses that path.
 
-## 3. Scheduled jobs
+## 3. Scheduled jobs (cron-job.org)
 
-`vercel.json` holds them. The free plan runs each entry at most once a day, at some moment
-within the stated hour, so the same job is listed at several hours. Times are UTC:
+Create one cron job per row, time zone Asia/Kolkata:
 
-| Job | IST, within the hour after |
+| URL | When |
 |---|---|
-| shows | 06:30, 09:30, 12:30, 15:30, 18:30, 21:30 |
-| offers | 06:30, 12:30, 17:30 |
-| nightly | 01:30, 02:30, 03:30 |
+| `https://moviemagic-eta.vercel.app/api/cron/offers` | 06:30, 12:30, 17:30 |
+| `https://moviemagic-eta.vercel.app/api/cron/shows` | 07:00 to 23:00, every 2 hours |
+| `https://moviemagic-eta.vercel.app/api/cron/nightly` | 01:35, 02:35, 03:35 |
 
-A visit also refreshes old data, so a missed run is not visible for long. `deploy/crontab` runs
-the same jobs from your own computer into the same database; use it for hourly runs, or
-remove it with `crontab -r` once the site is live. Locks stop the two from doubling up.
+In each job's advanced settings add the header `Authorization` with the value
+`Bearer <CRON_SECRET>`. The answer is `202 {"started":"..."}` at once: cron-job.org hangs up
+after 30 seconds, so the work goes on after the reply. A 401 means the header is wrong. Whether
+the work itself succeeded is in the `job_runs` table and in Vercel's logs.
+
+`shows` and most of `nightly` read District. If District refuses Vercel (the `district@vercel:blocked`
+row in `fetch_state`), those two do nothing there, and `deploy/crontab` on a home computer has to
+keep the showtimes fresh; it writes to the same database.
 
 ## 4. Check after the first deploy
 
 - Open a show page and see that the seat map loads. District may refuse Vercel's servers even
   though it accepts a home connection. If so, change `regions` in `vercel.json` from `sin1`
   (Singapore, next to the database) to `bom1` (Mumbai) and deploy again.
-- Project → Cron Jobs → Run on "offers", then look at its log.
+- Press "Test run" on the offers job at cron-job.org, then look at Vercel's log.
 
 ## Plan
 

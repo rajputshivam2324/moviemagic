@@ -12,10 +12,12 @@ export const LOCK_MS = 2 * 60_000; // a running fetch renews it; a dead one free
 /** Shows come from District only. */
 export const stateKey = (city: string, day: string) => `district:${city}:${day}`;
 
-// PVR is still read for its offer list, so it can refuse us too
-const blockKey = (source: SourceName) => `${source}:blocked`;
+// PVR is still read for its offer list, so it can refuse us too. A refusal is about
+// the server that asked: Vercel being turned away must not stop the home computer's cron.
+const HOST = process.env.VERCEL ? "@vercel" : "";
+const blockKey = (source: SourceName) => `${source}${HOST}:blocked`;
 
-/** A source that turned us away is left alone by every process: 30 minutes,
+/** A source that turned us away is left alone by every process on this host: 30 minutes,
  *  then 2 hours, then 12 hours if it keeps happening within two days. */
 export async function blockSource(source: SourceName, error: string): Promise<void> {
   const key = blockKey(source);
@@ -31,7 +33,7 @@ export async function blockedSources(): Promise<Set<SourceName>> {
     .select({ key: schema.fetchState.key })
     .from(schema.fetchState)
     .where(and(inArray(schema.fetchState.key, [blockKey("pvr"), blockKey("district")]), gt(schema.fetchState.lockedUntil, Date.now())));
-  return new Set(rows.map((r) => r.key.split(":")[0] as SourceName));
+  return new Set(rows.map((r) => r.key.split(/[@:]/)[0] as SourceName));
 }
 
 /** Sources nobody can ask right now: refusing us, or out of budget this hour. */

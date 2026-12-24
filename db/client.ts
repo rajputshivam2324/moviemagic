@@ -14,7 +14,10 @@ function connect(): Database {
     connectionString: url.replace(/([?&]sslmode=)require\b/, "$1verify-full"),
     max: 5,
     idleTimeoutMillis: 5_000,
-    connectionTimeoutMillis: 15_000, // a sleeping database takes a moment to wake
+    connectionTimeoutMillis: 30_000, // a sleeping database takes a moment to wake
+    // without these a connection the network silently dropped is waited on for ever
+    keepAlive: true,
+    query_timeout: 60_000,
     allowExitOnIdle: true,
   });
   pool.on("error", (e) => console.error("[db] idle connection lost:", e.message)); // the pool replaces it

@@ -1,5 +1,6 @@
-// Scheduled work over HTTP, for hosts without a crontab.
-import { NextResponse } from "next/server";
+// Scheduled work over HTTP, called by cron-job.org. It hangs up after 30 seconds, so
+// the job runs after the reply; how it went is in the job_runs table and the log.
+import { after, NextResponse } from "next/server";
 import { cronAllowed } from "@/lib/cron-auth";
 import { isJob, runJob } from "@/lib/live/jobs";
 
@@ -12,8 +13,11 @@ async function handle(req: Request, { params }: { params: Promise<{ job: string 
     return NextResponse.json({ error: "unauthorised" }, { status: 401 });
   const { job } = await params;
   if (!isJob(job)) return NextResponse.json({ error: "unknown job" }, { status: 404 });
-  const result = await runJob(job, LIMIT_MS);
-  return NextResponse.json(result, { status: result.ok ? 200 : 500 });
+  after(async () => {
+    const result = await runJob(job, LIMIT_MS);
+    console[result.ok ? "log" : "error"](`[cron] ${job} ${result.ok ? "ok" : "FAILED"} in ${result.ms} ms\n${result.summary}`);
+  });
+  return NextResponse.json({ started: job }, { status: 202 });
 }
 
 export const GET = handle;
