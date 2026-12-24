@@ -1,0 +1,62 @@
+# moviemagic — Discounted gift-card vendors
+# Tier 2A sources in docs/01-source-map.md. Observed rates on 2026-11-12.
+# Stock is FLASH on several of these (CRED sellouts) — crawl cadence 1–6h.
+
+vendors:
+  - id: cred
+    name: CRED Store
+    tier: primary
+    observed_discounts:
+      cinepolis: {pct: 0.28, verified_at: 2026-11-12}
+      pvr: {pct_min: 0.19, pct_max: 0.25, verified_at: 2026-11-12}
+    stock_model: flash
+    extra_cost: sometimes_requires_coins
+    double_dip: true          # pay for GC with a rewards card → GC discount + card points
+    source: https://cred.club
+
+  - id: woohoo
+    name: Woohoo (Qwikcilver/Times)
+    tier: primary
+    observed_discounts:
+      pvr: {pct: 0.10, verified_at: 2026-11-12}
+      district: {pct: 0.04, verified_at: 2026-11-12}
+      bms: {pct: 0.04, verified_at: 2026-11-12}
+    stock_model: reliable
+    source: https://www.woohoo.in
+
+  - id: vouchermart
+    name: VoucherMart
+    tier: indie
+    observed_discounts:
+      pvr: {pct: 0.16, verified_at: 2026-11-12}   # ₹1000 GC for ₹840
+    stock_model: variable
+    trust_note: smaller vendor — verify refund policy
+    source: https://vouchermart.in
+
+  - id: amazon_pay_store
+    name: Amazon Pay gift-card store
+    tier: primary
+    observed_discounts: {}     # event-driven; also cashback events
+    double_dip: amazon_pay_icici_5pct_if_held
+    source: https://www.amazon.in
+
+  - id: bms_corporate
+    name: BookMyShow Corporate Vouchers
+    tier: primary
+    model: volume              # B2B seeding for later
+    source: https://in.bookmyshow.com/voucher
+
+  - id: secondary_market
+    name: Zingoy / Telegram / Reddit resale
+    tier: secondary            # FLAG IN UI
+    observed_discounts:
+      pvr: {pct_min: 0.0, pct_max: 0.15, note: "near/under face value, variable"}
+    risks: [expiry_unknown, fraud_exposure, no_refund]
+    guardrail: "recommend primary vendors first; cap amounts; show expiry; never auto-route new users here"
+    source: https://www.zingoy.com
+
+engine_integration:
+  - gift card = payment route with discount_rate_paid
+  - buy-before-book step injected into Path.steps
+  - gc_savings = amount_paid_via_gc × discount_rate_paid
+  - residual balance tracked per user (asset, not waste)

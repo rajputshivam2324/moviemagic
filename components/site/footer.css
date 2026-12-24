@@ -1,0 +1,14 @@
+.site-footer { position: relative; padding-top: clamp(2.5rem, 5vw, 4.5rem); padding-bottom: 2rem; container-type: inline-size; }
+/* torn top edge: ink teeth standing on whatever paper comes before */
+.site-footer::before {
+  content: "";
+  position: absolute;
+  inset: -0.5rem 0 auto;
+  height: 0.5rem;
+  background: var(--paper);
+  -webkit-mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% 0 / 1rem 100%;
+  mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% 0 / 1rem 100%;
+}
+/* 5.66em is the word's measured width at wdth 112 */
+.site-footer-mark { font-size: calc(100cqi / 5.75); white-space: nowrap; }
+.site-footer-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1.5rem 3rem; margin-top: 2rem; padding-top: 1.5rem; border-top: 3px dotted color-mix(in srgb, var(--ink) 40%, transparent); font-weight: 500; }

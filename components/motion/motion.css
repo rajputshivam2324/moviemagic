@@ -1,0 +1,34 @@
+/* One letter of a kinetic line. --wdth is inherited from the line and
+   overwritten per letter by the pointer loop. */
+.kl {
+  display: inline-block;
+  white-space: pre;
+  font-variation-settings: "wdth" var(--wdth, 75), "wght" 800;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .kl-intro .kl {
+    animation: kl-in 1000ms var(--ease-tear) backwards;
+    animation-delay: calc(var(--i, 0) * 38ms + 60ms);
+  }
+}
+
+@keyframes kl-in {
+  from { font-variation-settings: "wdth" 125, "wght" 800; }
+}
+
+/* Width breathes on hover, letter by letter. */
+.kl-hover .kl {
+  transition: font-variation-settings 420ms var(--ease-tear);
+  transition-delay: calc(var(--i, 0) * 18ms);
+}
+@media (hover: hover) {
+  a:hover > .kl-hover .kl,
+  .kl-hover:hover .kl { --wdth: var(--wdth-hover, 118); }
+}
+
+.roll { white-space: nowrap; }
+.roll-digit { display: inline-block; height: 1em; line-height: 1em; overflow: hidden; vertical-align: top; }
+.roll-mark { display: inline-block; height: 1em; line-height: 1em; vertical-align: top; }
+.roll-strip { display: block; transform: translate3d(0, calc(var(--d) * -1em), 0); }
+.roll-strip > span { display: block; height: 1em; text-align: center; }

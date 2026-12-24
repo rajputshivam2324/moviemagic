@@ -1,0 +1,7 @@
+.nf { min-height: 100svh; display: grid; place-items: center; padding: var(--gutter); }
+.nf-ticket { width: min(100%, 44rem); --notch-y: calc(100% - 5rem); border-radius: 6px; rotate: -2deg; }
+.nf-main { padding: 2.5rem clamp(1.25rem, 5vw, 3rem) 2rem; }
+.nf-title { font-size: clamp(4rem, 17vw, 10rem); }
+.nf-main p { margin-top: 1.25rem; font-size: 1.25rem; font-weight: 600; max-width: 24em; }
+.nf-stub { display: flex; align-items: center; justify-content: center; min-height: 5rem; font-size: 1.5rem; font-weight: 800; }
+.nf-stub:hover { background: var(--black); color: var(--bone); }

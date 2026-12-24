@@ -1,0 +1,26 @@
+/* The header is transparent over the paper of whatever opens the page. */
+:root:has(main > [data-paper="bone"]:first-child, main > :first-child > [data-paper="bone"]:first-child) header[data-site-header] {
+  --paper: var(--bone);
+  --ink: var(--black);
+  --ink-soft: var(--black);
+  --on-ink: var(--bone);
+  background: var(--paper);
+  color: var(--ink);
+}
+:root:has(main > [data-paper="red"]:first-child, main > :first-child > [data-paper="red"]:first-child) header[data-site-header] {
+  --paper: var(--red);
+  --ink: var(--black);
+  --on-ink: var(--bone);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+/* dialogs sit on a flat black wash, not frosted glass */
+[data-slot="dialog-overlay"],
+[data-slot="sheet-overlay"] {
+  background: color-mix(in srgb, var(--black) 82%, transparent);
+  backdrop-filter: none;
+}
+
+/* over the home hero the header has no ground of its own */
+:root:has(main > div > .hero) header[data-site-header] { background: transparent; }

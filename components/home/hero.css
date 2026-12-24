@@ -1,0 +1,140 @@
+/* One screen. The picture floods all of it, header included; the headline,
+   one search slab and the film's price sit on top. It is sticky, so the red
+   ground below wipes up over it. */
+.hero {
+  /* the last half rem clears the torn edge peeking up from the next sheet */
+  --hero-pad: calc(clamp(0.75rem, 2.4svh, 1.75rem) + 0.5rem);
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  min-height: 38rem;
+  margin-top: calc(-1 * var(--nav-h));
+  padding: var(--nav-h) var(--gutter) var(--hero-pad);
+  overflow: clip;
+  isolation: isolate;
+}
+/* a short window could never show the foot of a stuck hero */
+@media (prefers-reduced-motion: reduce), (max-height: 38rem) { .hero { position: relative; } }
+.hero-box {
+  container: hero / size;
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.hero-canvas {
+  position: absolute;
+  inset: calc(-1 * var(--nav-h)) calc(-1 * var(--gutter)) calc(-1 * var(--hero-pad));
+  z-index: -1;
+  overflow: hidden;
+}
+/* the still flood: first paint, reduced motion, no WebGL */
+.hero-flood { width: 100%; height: 100%; object-fit: cover; opacity: 0.4; }
+.hero-still { position: absolute; inset: 0; -webkit-mask: linear-gradient(to right, #0000, #000 22%); mask: linear-gradient(to right, #0000, #000 22%); }
+
+.hero-box > * { --f1: min(calc(100cqi / 3.55), 10cqh); --f2: min(calc(100cqi / 4.3), 10cqh); }
+.hero-line { display: block; white-space: nowrap; padding-top: 0.05em; }
+.hero-line1 { font-size: var(--f1); --wdth: 85; }
+.hero-second { display: flex; gap: 0.2em; font-size: var(--f2); color: var(--red); }
+.hero-line2 { width: 2.36em; --wdth: 75; }
+.hero-line3 { width: 1.72em; --wdth: 75; }
+
+/* phones and portrait: picture, headline, search, price */
+.hero-screen { flex: 1 1 0; min-height: 0; display: flex; justify-content: center; container-type: size; }
+.hero-screen-box { position: relative; height: 100cqh; width: min(100cqi, 100cqh * 0.72); }
+.hero-type { flex: none; margin-block: 0.25rem 0.9rem; padding-bottom: 0.3rem; }
+.hero-film { flex: none; display: flex; align-items: flex-end; justify-content: space-between; gap: 0.75rem; margin-top: 0.8rem; min-height: 3.75rem; }
+.hero-film-title { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; font-size: 1.5rem; line-height: 1.05; }
+.hero-film-price { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.45rem; font-weight: 700; }
+.hero-film-price .type-price { font-size: 1.9rem; }
+.hero-film-price s { font-weight: 600; }
+.hero-save { align-self: center; padding: 0 0.4rem; border-radius: 3px; background: var(--red); color: var(--black); font-variation-settings: "wdth" 85, "wght" 800; }
+.hero-status { flex: none; margin-top: 0.35rem; min-height: 1.5rem; font-weight: 500; font-size: 0.8125rem; }
+
+.hero-search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  height: 3.5rem;
+  padding: 0 0.6rem 0 1rem;
+  background: var(--bone);
+  color: var(--black);
+  border-radius: 4px;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.hero-search > span { transition: font-variation-settings 350ms var(--ease-tear); }
+.hero-search:hover > span { font-variation-settings: "wdth" 112, "wght" 750; }
+.hero-search-kbd { display: none; font-family: inherit; font-size: 0.875rem; border: 2px solid var(--black); border-radius: 4px; padding: 0.15rem 0.5rem; }
+@media (pointer: fine) { .hero-search-kbd { display: inline; } }
+
+.hero-blank {
+  background: var(--bone);
+  color: var(--black);
+  display: grid;
+  place-content: center;
+  text-align: center;
+  padding: 1rem;
+}
+.hero-blank p { font-size: 3rem; max-width: 4ch; margin-inline: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .hero-blank[data-loading] p { animation: breathe 2.4s ease-in-out infinite; }
+}
+@keyframes breathe { 50% { font-variation-settings: "wdth" 115, "wght" 800; } }
+
+/* wide screens: the poster takes the right of the frame and bleeds off it */
+@container hero (min-width: 760px) and (min-aspect-ratio: 6/5) {
+  .hero-box > * {
+    --screen-w: min(72cqh, 43cqi);
+    --col: calc(100cqi - var(--screen-w) + var(--gutter) - 0.5rem);
+    --f1: min(calc(var(--col) / 3.45), 25cqh);
+    --f2: var(--f1);
+  }
+  .hero-screen {
+    position: absolute;
+    top: 0;
+    bottom: calc(-1 * var(--hero-pad));
+    right: calc(-1 * var(--gutter));
+    width: var(--screen-w);
+  }
+  .hero-screen-box { width: 100cqi; height: 100cqh; }
+  .hero-type { width: var(--col); margin-block: auto 0; }
+  .hero-second { display: block; }
+  .hero-line1 { --wdth: 82; }
+  .hero-line2, .hero-line3 { width: auto; --wdth: 75; }
+  .hero-search { width: min(var(--col), 36rem); height: clamp(3.25rem, 8cqh, 4.25rem); margin-top: clamp(1rem, 3cqh, 2rem); }
+  .hero-film { width: min(var(--col), 36rem); justify-content: flex-start; gap: 2rem; margin-top: auto; padding-top: 0.75rem; }
+  .hero-film-title { font-size: clamp(1.6rem, 3.6cqh, 2.25rem); }
+  .hero-film-price .type-price { font-size: clamp(2rem, 5cqh, 3rem); }
+  .hero-status { width: var(--col); }
+}
+
+/* Leaving: the words go first, faster than the red ground rising under them,
+   and the picture drops back. Transform and opacity only, tied to scroll. */
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) and (min-height: 38rem) {
+    .hero :is(.hero-type, .hero-search, .hero-film, .hero-status) {
+      animation: hero-leave linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 55svh;
+    }
+    .hero-canvas {
+      animation: hero-recede linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 100svh;
+    }
+  }
+}
+@keyframes hero-leave {
+  42% { opacity: 0; }
+  to { translate: 0 -88svh; opacity: 0; }
+}
+@keyframes hero-recede { to { transform: translate3d(0, -6svh, 0); opacity: 0.3; } }
+
+/* Without scroll-linked animation the words could not leave first, so the
+   hero scrolls away like any section instead of being covered mid-word. */
+@supports not (animation-timeline: scroll()) {
+  .hero { position: relative; }
+}

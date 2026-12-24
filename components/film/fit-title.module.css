@@ -1,0 +1,40 @@
+.title {
+  position: relative;
+  container-type: inline-size;
+  width: 100%;
+  min-width: 0;
+  text-transform: uppercase;
+}
+.line {
+  position: relative;
+  display: block;
+  white-space: nowrap;
+  line-height: 0.84;
+  /* clips the wide starting state without cutting accents or descenders */
+  overflow: clip;
+  padding-block: 0.04em;
+}
+.text {
+  display: inline-block;
+  padding-right: 0.04em;
+  animation: squeeze 900ms var(--ease-tear) backwards;
+  animation-delay: calc(var(--i) * 110ms);
+}
+.probe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+  font-size: 100px;
+  padding-right: 0.04em;
+  pointer-events: none;
+}
+@keyframes squeeze {
+  from {
+    font-variation-settings: "wdth" 125, "wght" 800;
+    transform: translateY(0.9em);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .text { animation: none; }
+}

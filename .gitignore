@@ -1,0 +1,23 @@
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.vercel/
+
+# secrets
+.env*
+!.env.example
+
+# local data and logs
+data/*.db*
+data/*.log
+
+# local tools and one-off debugging scripts
+.claude/
+.playwright-mcp/
+.taste-skill/
+scripts/probe-*
+scripts/shoot-*
+scripts/walk-flow.ts
+scripts/check-ramayana.ts
+scripts/fix-poster.ts

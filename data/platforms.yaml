@@ -1,0 +1,118 @@
+# moviemagic — Booking platform registry
+# Access tier: see docs/01-source-map.md Tier 0
+# Verified: 2026-11-12
+
+platforms:
+  - id: bms
+    name: BookMyShow
+    web: https://in.bookmyshow.com
+    coverage: national_leader        # ~3x District in hosted theatres (per industry coverage, Nov 2026)
+    fee_structure:
+      model: per_ticket
+      typical_range_inr: [20, 90]
+      pct_of_ticket: [0.07, 0.16]    # The Hindu, industry reporting
+      gst_note: "fees attract GST"
+      format_dependent: true         # recliners/premium pay higher fees
+    offers_page: https://in.bookmyshow.com/offers
+    offer_categories: [credit_card, debit_card, bookmyshow, upi, cinema, wallet, pay_later]
+    offer_processing_fee: true       # BMS charges a fee to redeem offers — R2 in price engine
+    gift_cards: https://in.bookmyshow.com/giftcards
+    corporate_vouchers: https://in.bookmyshow.com/voucher
+    wallets_supported: [paytm, payzapp, mobikwik, freecharge, amazon_pay, ola_money, pockets, airtel_money]
+    access: web_internal_json        # no official API (confirmed); parse internal endpoints
+    tos_risk: medium
+    data_fields: [movies, cinemas, showtimes, seat_class_prices, fees, availability]
+    priority: 1                      # MVP platform
+
+  - id: pvr
+    name: PVR INOX (direct)
+    web: https://www.pvrcinemas.com
+    app: [android, ios]
+    coverage: largest_chain          # ~1700 screens post-merger
+    fee_structure:
+      model: per_ticket
+      typical_range_inr: [0, 40]
+      zero_fee_promo: sometimes
+    offers_page: https://www.pvrcinemas.com/offers
+    gift_cards: true
+    loyalty: [pvr_priv, pvr_passport]
+    access: web_internal_json
+    tos_risk: medium
+    data_fields: [movies, cinemas, showtimes, seat_class_prices, fees, availability]
+    priority: 1                      # MVP platform
+
+  - id: district
+    name: District by Zomato
+    web: https://www.district.in
+    app: [android, ios]
+    coverage: national_2             # closing gap fast
+    fee_structure:
+      model: per_ticket
+      typical_range_inr: [0, 40]
+      zero_fee_promo: often
+    offers: app_centric              # first-booking ₹200 (seen as FILM200), rewards %, BOGO passes
+    gift_cards: true                 # District E-Gift Card (4% off via Woohoo)
+    access: web_internal_json_plus_app
+    tos_risk: medium
+    data_fields: [movies, cinemas, showtimes, seat_class_prices, fees, availability]
+    priority: 2                      # MVP+1
+
+  - id: paytm
+    name: Paytm Movies
+    web: https://paytm.com
+    coverage: national
+    fee_structure:
+      model: per_ticket
+      typical_range_inr: [20, 90]
+    offers: [upi_rupay_cashback, fee_waivers, promocodes]
+    access: web_internal_json
+    tos_risk: medium
+    priority: 3
+
+  - id: inox
+    name: INOX (direct)
+    web: https://www.inoxmovies.com
+    coverage: chain                  # overlapping PVR post-merger; some standalone
+    fee_structure:
+      model: per_ticket
+      typical_range_inr: [0, 40]
+    loyalty: [inox_club]
+    access: web_internal_json
+    priority: 3
+
+  - id: cinepolis
+    name: Cinépolis India
+    coverage: tier2_tier3_strong
+    fee_structure:
+      model: per_ticket
+      typical_range_inr: [0, 40]
+    gift_cards: true                 # big gift-card target (28% off seen on CRED)
+    access: web_internal_json
+    priority: 3
+
+  - id: moviemax
+    name: MovieMax
+    coverage: regional
+    gift_cards: true
+    access: web
+    priority: 4
+
+  - id: regional_chains
+    name: Regional chains (Asian, Prasads, Miraj, Carnival, Mukta A2, City Pride, ...)
+    coverage: city_specific
+    access: web_or_app_varies
+    note: "Per-city cinema registry task — many chains list on BMS AND direct"
+    priority: 4
+
+entity_resolution:
+  cinema_keys: [chain, mall_name, city, geo_proximity]
+  movie_keys: [title_normalized, language, format]
+  show_keys: [starts_at_exact, screen_normalized]
+
+freshness:
+  city_movie_list: 6h
+  showtimes: 15m
+  prices_fees: 10m
+  offers_pages: 24h
+  offer_tnc: 7d
+  giftcard_inventory: 6h

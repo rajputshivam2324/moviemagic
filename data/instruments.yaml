@@ -1,0 +1,58 @@
+# moviemagic — Payment-instrument taxonomy
+# What the USER tells us they hold. We NEVER store card numbers — product names only.
+# Each instrument the user claims auto-loads the offer set that instrument unlocks (from offers.yaml).
+
+instrument_types:
+  credit_card:
+    stored_fields: [product_name, issuer, network]   # e.g. "AU Zenith+", Visa, AU Bank
+    unlocks: card_offers, bogo, entitlements, rewards_meta
+    counters: [monthly_bogo_used, quarterly_flat_used, entitlement_balance]
+    example: {product_name: "AU Zenith+", issuer: AU Bank, network: Visa}
+
+  debit_card:
+    stored_fields: [product_name, issuer, network]
+    unlocks: card_offers (fewer), some bogo (Axis Delight etc.)
+    counters: [monthly_used]
+    example: {product_name: "Axis Delight", issuer: Axis Bank}
+
+  rupay_upi_card:
+    stored_fields: [product_name, issuer]
+    unlocks: upi_rail_cashbacks (Paytm ₹300, PVR ₹75), RuPay flat offers
+    note: "RuPay CC on UPI is a distinct offer class — high-value, fast-moving"
+
+  wallet:
+    stored_fields: [wallet_name]
+    known: [paytm, amazon_pay, payzapp, mobikwik, freecharge, cred]
+    unlocks: wallet_cashbacks, cred_store_access
+
+  upi_app:
+    stored_fields: [app_name]
+    known: [paytm, gpay, phonepe, bhim]
+    unlocks: upi_cashbacks
+
+  gift_card:
+    stored_fields: [brand, balance_inr, expiry, discount_rate_paid, source_vendor]
+    example: {brand: pvr, balance_inr: 500, expiry: 2027-06-01, discount_rate_paid: 0.20, source_vendor: cred}
+    engine_rules:
+      - split payment supported
+      - residual balance tracked as asset (R9)
+      - excluded_payments check at offer level (R6)
+
+  membership:
+    known: [pvr_priv, inox_club, cinepolis_club]
+    unlocks: member pricing, points, birthday tickets
+
+  subscription:
+    known: [pvr_passport]
+    stored_fields: [valid_till, movies_left_this_cycle]
+    engine_rule: "per_use_cost = 349/4 = ₹87.25 amortized; day constraints Mon–Thu"
+
+  corporate_voucher:
+    stored_fields: [issuer, value_inr, expiry]
+    example: "Sodexo/Edenred movie voucher, BMS corporate voucher"
+    note: user-declared
+
+  first_user_status:
+    stored_fields: [platform_id]     # "never booked on District"
+    unlocks: one_shot promos
+    guardrail: self-declared eligibility only; we never engineer accounts
