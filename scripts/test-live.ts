@@ -62,7 +62,7 @@ ok(reason({ freeSeating: true }) === "free-seating" && reason({}) === "not-offer
 const link = "https://www.district.in/seat-layout/Mm5dpqTqJz?encsessionid=1390-13277-obesmd-1390&type=MOVIES&contentid=176735&freeseating=false";
 ok(
   JSON.stringify(districtSeatRef(link)) === '{"cinemaId":"1390","sessionId":"13277","movieCode":"OBESMD","contentId":"176735","formatCode":"Mm5dpqTqJz"}' &&
-    !districtSeatRef(link.replace("www.district.in", "evil.example")) && !districtSeatRef("junk") && !districtSeatRef(null),
+    !districtSeatRef(link.replace("www.district.in", "evil.example")) && districtSeatRef(link.replace("Mm5dpqTqJz", "iG~ehOBE63"))?.formatCode === "iG~ehOBE63" && !districtSeatRef("junk") && !districtSeatRef(null),
   "seat ids come only from a stored District link",
 );
 

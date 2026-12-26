@@ -142,7 +142,7 @@ export function districtSeatRef(link: string | null): SeatRef | null {
       contentId: u.searchParams.get("contentid") ?? "", formatCode: u.pathname.split("/").pop() ?? "",
     };
     const ok = u.hostname === "www.district.in" && /^\d+$/.test(cinemaId) && /^\d+$/.test(ref.contentId)
-      && [sessionId, ref.movieCode, ref.formatCode].every((v) => /^[A-Za-z0-9_]+$/.test(v ?? ""));
+      && [sessionId, ref.movieCode].every((v) => /^[A-Za-z0-9_]+$/.test(v ?? "")) && /^[A-Za-z0-9_~]+$/.test(ref.formatCode);
     return ok ? ref : null;
   } catch {
     return null;
