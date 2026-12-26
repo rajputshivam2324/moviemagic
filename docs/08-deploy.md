@@ -35,6 +35,7 @@ The live site on Vercel only reads the database. It never asks District, whateve
 | Google Cloud Run, Mumbai | `shows`: showtimes and prices, 10 cities, today and tomorrow | hourly, 07:00 to 23:00 |
 | | `seats`: up to 60 seat maps for popular films starting soon | :10, :30 and :50, 08:00 to 22:59 |
 | | `nightly`: city list, all 7 days, clean-up | 01:35, 02:35, 03:35 |
+| | `india`: every other city (about 740), today and tomorrow, once a day each | :12 past each hour, except 01:00 to 03:59 |
 | Your laptop (`deploy/systemd`) | `offers`: gift card discounts, PVR's offer list | once a day, or when it is next on |
 
 Gift cards stay on the laptop because Woohoo and others refuse cloud servers.
@@ -48,8 +49,11 @@ then 2 hours, then 12. Do not route around a refusal with proxies or changing ad
 Run it again after changing job code. It needs, once: the Run, Artifact Registry, Secret Manager and
 Cloud Scheduler services; a Docker repository `moviemagic` in `asia-south1`; the secret
 `moviemagic-database-url`; and the service accounts `moviemagic-collector` (may read that one
-secret) and `moviemagic-scheduler` (may start these jobs). Three schedules is what Google gives
-free per billing account.
+secret) and `moviemagic-scheduler` (may start these jobs). Google gives three schedules free per
+billing account; the fourth costs about $0.10 a month.
+
+`india` costs about 15 requests a city, 11,000 a day. It stops at 75% of District's hourly
+allowance (`ingest/budget.ts`), and the next run carries on with the cities unasked for longest.
 
     gcloud run jobs execute moviemagic-shows --region asia-south1 --wait     # run one now
     gcloud scheduler jobs pause moviemagic-seats --location asia-south1      # stop one

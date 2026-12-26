@@ -1,6 +1,6 @@
 // Scheduled work, shared by the CLI (npm run cron) and the HTTP route. Every
 // job can be re-run: what is already fresh is skipped.
-import { and, eq, lt } from "drizzle-orm";
+import { and, eq, lt, sql } from "drizzle-orm";
 import { db, schema, now } from "@/db/client";
 import { bookableDays, dayIST } from "@/lib/format";
 import { cityCinemas } from "@/lib/data/shows";
@@ -18,11 +18,11 @@ import { LOCK_MS, extendLock, unlock } from "./state";
 import { collectSeats, deleteOldSeatMaps } from "./seats";
 import { mayAskDistrict } from "./host";
 
-export const JOBS = ["shows", "offers", "nightly", "seats"] as const;
+export const JOBS = ["shows", "offers", "nightly", "seats", "india"] as const;
 export type Job = (typeof JOBS)[number];
 export const isJob = (s: string): s is Job => (JOBS as readonly string[]).includes(s);
 
-const MINUTES: Record<Job, number> = { shows: 45, offers: 10, nightly: 120, seats: 4 };
+const MINUTES: Record<Job, number> = { shows: 45, offers: 10, nightly: 120, seats: 4, india: 25 };
 const NOT_HERE = "skipped: this host does not fetch";
 
 export interface JobResult {
@@ -67,6 +67,47 @@ async function refreshPopular(days: string[], deadline: number, log: Log): Promi
     }
 }
 
+const INDIA_SHARE = 0.75; // of an hour's requests, counting what the other jobs used
+
+/** Every city outside the popular ten, today and tomorrow, about once a day.
+ *  Longest unasked first, then the most cinemas; a run stops at its share of the
+ *  hour and the next one carries on. */
+async function refreshIndia(deadline: number): Promise<string> {
+  if (!mayAskDistrict()) return NOT_HERE;
+  const days = [dayIST(0), dayIST(1)];
+  const { cities: c, fetchState: f } = schema;
+  const due = await db.execute<{ slug: string }>(sql`
+    with asked as (
+      select split_part(${f.key}, ':', 2) as slug, max(greatest(${f.okAt}, ${f.failedAt})) as last,
+        count(*) filter (where split_part(${f.key}, ':', 3) in (${days[0]}, ${days[1]}) and greatest(${f.okAt}, ${f.failedAt}) is not null) as have
+      from ${f} where ${f.key} like 'district:%:%' group by 1
+    )
+    select ${c.slug} as slug from ${c} left join asked on asked.slug = ${c.slug}
+    where ${c.popular} = 0 and ${c.lat} is not null and ${c.lng} is not null and ${c.districtKey} is not null and coalesce(asked.have, 0) < 2
+    order by asked.last nulls first, ${c.cinemaCount} desc, ${c.slug}`);
+  let done = 0;
+  let shows = 0;
+  let failed = 0;
+  const report = (why: string) => `cities=${done} shows=${shows} failed=${failed} left=${due.rows.length - done - failed} (${why})`;
+  for (const { slug } of due.rows) {
+    let ok = true;
+    for (const day of days) {
+      if (Date.now() >= deadline) return report("out of time");
+      const r = await refreshNow(slug, day, { deadline, maxAgeMs: 6 * 3_600_000 });
+      if (r?.stoppedForBudget) return report("this hour's share is used up");
+      if (r?.outOfTime) return report("out of time");
+      if (!r && (await unavailableSources()).has("district")) return report("District is not to be asked now");
+      shows += r?.shows ?? 0;
+      if (r && !r.ok) ok = false;
+      if (!ok && (await blockedSources()).has("district")) throw new Error(report(`District refused, stopping: ${r?.error}`));
+    }
+    if (ok) done++;
+    else failed++; // a town with nothing listed today counts here; it is asked again tomorrow
+    if (failed >= 15 && failed > done) throw new Error(report("most cities are failing"));
+  }
+  return report("all of India is up to date");
+}
+
 /** PVR is read once a day, for its offer list only, however often cron runs. */
 async function pvrOffers(): Promise<string> {
   if ((await blockedSources()).has("pvr")) return "PVR is refusing our requests; skipped";
@@ -108,6 +149,8 @@ const WORK: Record<Job, (deadline: number, log: Log) => Promise<void>> = {
     await attempt("seat maps", log, async () => (mayAskDistrict() ? await collectSeats(deadline) : NOT_HERE));
     await attempt("cleanup", log, async () => `maps of started shows removed=${await deleteOldSeatMaps()}`);
   },
+
+  india: (deadline, log) => attempt("india", log, () => budgetShare.run(INDIA_SHARE, () => refreshIndia(deadline))),
 
   nightly: async (deadline, log) => {
     await attempt("cities", log, async () => {

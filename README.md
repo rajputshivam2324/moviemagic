@@ -69,7 +69,7 @@ Cashback counts in that figure although it arrives later.
     npm run ingest                           # gift cards, offers, Delhi NCR today and tomorrow
     npm run ingest -- --city mumbai --days 7
     npm run ingest:bms                       # BookMyShow offers; needs a real Chrome, never scheduled
-    npm run cron -- shows|offers|nightly     # the scheduled jobs
+    npm run cron -- shows|offers|nightly|seats|india     # the scheduled jobs
     npm run cron -- seats                    # seat maps for coming shows: at most 60 requests, 1.5 s apart
     npm run test:engine && npm run test:stress && npm run test:live && npm run test:refresh
     npm run test:budget -- 500               # two Doomsday tickets for three people, on real data

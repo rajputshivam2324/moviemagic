@@ -446,7 +446,7 @@ ok((await refreshNow("testville", day, { force: true })) === null, "hosted: no f
 ok((await ensureFresh("testville", day)).state === "old", "hosted: no data is 'old', never 'loading' or 'failed'");
 await db.insert(schema.fetchState).values({ key: `district:testville:${day}`, okAt: Date.now() - 2 * 3_600_000 });
 ok((await ensureFresh("testville", day)).state === "fresh", "hosted: two hours old is normal");
-for (const job of ["shows", "nightly", "seats"] as const) {
+for (const job of ["shows", "nightly", "seats", "india"] as const) {
   const result = await runJob(job, 60_000);
   ok(result.summary.includes("this host does not fetch") && !result.summary.includes("ERROR"), `hosted: the ${job} job skips District`, result.summary);
 }
@@ -492,6 +492,40 @@ const run2 = await collectSeats(Date.now() + 60_000, 3).then(() => "resolved", (
 ok(count("select-seat") === 1 && run2.includes("refused") && (await blockedSources()).has("district"), "it stops at the first refusal", [run2, calls]);
 reset();
 ok((await collectSeats(Date.now() + 60_000)).includes("refusing") && calls.length === 0, "and asks nothing while District refuses", calls);
+mode = "ok";
+Date.now = clock;
+
+// ---- all of India: every other city, once a day ----
+Date.now = () => clock() + 62 * 60_000; // past the refusal above
+await clearState();
+await db.delete(schema.requestBudget);
+await db.update(schema.cities).set({ popular: 1 });
+const town = { lat: 10, lng: 10, popular: 0, updatedAt: 0 };
+await db.insert(schema.cities).values([
+  { ...town, slug: "bigtown", name: "Bigtown", districtKey: "testville", cinemaCount: 9 },
+  { ...town, slug: "smalltown", name: "Smalltown", districtKey: "testville", cinemaCount: 1 },
+  { ...town, slug: "nowhere", name: "Nowhere", districtKey: null, cinemaCount: 5 },
+]);
+const asked = async () => (await db.select().from(schema.fetchState).where(like(schema.fetchState.key, "district:%town:%"))).sort((a, b) => (a.okAt ?? 0) - (b.okAt ?? 0));
+reset();
+const india1 = await runJob("india");
+const first = await asked();
+ok(india1.ok && india1.summary.includes("cities=2") && first.length === 4 && first[0].key.includes("bigtown"), "the india job reads each city's two days, most cinemas first", [india1, first.map((x) => x.key)]);
+reset();
+const india2 = await runJob("india");
+ok(india2.ok && india2.summary.includes("cities=0") && calls.length === 0, "and leaves them alone for the rest of the day", [india2, calls]);
+await clearState();
+await db.delete(schema.requestBudget);
+await db.insert(schema.requestBudget).values({ key: `district:${Math.floor(Date.now() / 3_600_000)}`, used: 900 });
+reset();
+const india3 = await runJob("india");
+ok(india3.ok && india3.summary.includes("share is used up") && calls.length === 0, "it stops at its share of the hour", [india3, calls]);
+await clearState();
+await db.delete(schema.requestBudget);
+mode = "refuse";
+reset();
+const india4 = await runJob("india");
+ok(!india4.ok && calls.length === 1, "and at the first refusal", [india4, calls]);
 mode = "ok";
 Date.now = clock;
 

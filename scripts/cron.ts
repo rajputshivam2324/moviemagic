@@ -1,4 +1,4 @@
-// npm run cron -- shows|offers|nightly|seats
+// npm run cron -- shows|offers|nightly|seats|india
 import "./cjs-require";
 import { isJob, JOBS, runJob } from "../lib/live/jobs";
 

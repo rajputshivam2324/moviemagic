@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Collector on Google Cloud: three Cloud Run jobs started by Cloud Scheduler.
+# Collector on Google Cloud: four Cloud Run jobs started by Cloud Scheduler.
 # Safe to run again; run it after changing job code. Needs gcloud (signed in) and podman.
 #   PROJECT=<id> bash deploy/gcp/deploy.sh
 set -euo pipefail
@@ -34,3 +34,4 @@ job() { # name, args, time limit, schedule (IST)
 job shows 50m "0 7-23 * * *"
 job seats 6m "10,30,50 8-22 * * *"
 job nightly 125m "35 1-3 * * *"
+job india 30m "12 0,4-23 * * *"

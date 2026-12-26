@@ -68,7 +68,8 @@ export async function scrapePvrOffers(): Promise<{ ingested: number; unparsed: n
   for (const o of feed) {
     if (!o.vouDesc) { skipped++; continue; }
     const { status: parsed, ...c } = classify(o);
-    const validToMs = o.validTo ? new Date(o.validTo.replace(" ", "T") + "Z").getTime() : null;
+    const until = o.validTo ? new Date(o.validTo.replace(" ", "T") + "Z").getTime() : NaN;
+    const validToMs = Number.isNaN(until) ? null : until; // PVR sometimes sends a date we cannot read
     const status = validToMs && validToMs < ts ? "STALE" : parsed;
     const parsedOk = parsed !== "UNPARSED";
 
