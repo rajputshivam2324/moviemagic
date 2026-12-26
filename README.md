@@ -10,12 +10,13 @@ takes no payments and links only to each seller's front page.
 - **Cities across India**, from District's city list. Delhi NCR is one city.
 - **One source of shows: District.** A page shows what is in the database at once. Run
   locally, data older than 20 minutes is refreshed in the background (`lib/live/refresh.ts`).
-  **The hosted site (`VERCEL` set) never asks District for showtimes, prices or seats:** it shows what the collector,
+  **The hosted site (`VERCEL` set) never asks District itself:** it shows what the collector,
   a scheduled job on Google Cloud, stored, with its age. Up to 3 hours old is normal there.
-- **Seat availability** (`GET /api/seats/<showId>`): run locally, read from District when
-  someone opens a show and kept 60 seconds. Hosted, the map the `seats` job stored is shown
-  if it is under an hour old, with its age; otherwise the visitor picks a class and a number
-  of seats. It holds no seats.
+- **Seat availability** (`GET /api/seats/<showId>`): read from District when someone opens a
+  show, and kept two minutes. The hosted site asks the seat map service on Google Cloud
+  (`scripts/seat-server.ts`) to do the reading, behind Vercel's CDN. If that fails, a stored map
+  under an hour old is shown with its age; otherwise the visitor picks a class and a number of
+  seats. It holds no seats.
 - **Discounts per place** (`lib/engine/market.ts`, runs in the browser and on the server):
   District, PVR, BookMyShow and the cinema's own site, with a PVR counter as an extra option. For a gift card it states the seller,
   the face value to buy, the price, what is left to pay and whether a balance is kept.

@@ -8,7 +8,7 @@ export type SourceName = "pvr" | "district";
 
 /** Part of every "refused us" key. A refusal is about the server that asked:
  *  Vercel being turned away says nothing about the collector. */
-export const HOST_TAG = process.env.VERCEL ? "@vercel" : process.env.CLOUD_RUN_JOB ? "@gcp" : "";
+export const HOST_TAG = process.env.VERCEL ? "@vercel" : process.env.CLOUD_RUN_JOB || process.env.K_SERVICE ? "@gcp" : "";
 
 // PVR: unknown real limit; it blocked us after roughly 300 requests in four minutes.
 export const HOURLY_BUDGET: Record<SourceName, number> = { pvr: 100, district: 1200 };

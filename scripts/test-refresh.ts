@@ -16,6 +16,7 @@ await admin.query(`CREATE DATABASE ${name}`);
 const testUrl = new URL(server);
 testUrl.pathname = `/${name}`;
 process.env.DATABASE_URL = testUrl.href;
+process.env.COLLECTOR_URL = "https://collector.test";
 delete process.env.LIVE_FETCH;
 
 const { db, schema } = await import("../db/client");
@@ -30,6 +31,8 @@ let calls: string[] = [];
 let posted: Record<string, unknown>[] = [];
 let mode: "ok" | "down" | "refuse" = "ok";
 let dropLateShow = false;
+let asCollector = "";
+delete process.env.CRON_SECRET;
 const json = (body: unknown) => new Response(JSON.stringify(body));
 globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
   const u = new URL(String(url));
@@ -40,6 +43,12 @@ globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
   if (u.host === "www.zingoy.com") {
     calls.push("zingoy");
     return new Response("Forbidden", { status: 403 });
+  }
+  if (u.pathname.startsWith("/seats/")) {
+    calls.push("collector");
+    asCollector = new Headers(init?.headers).get("authorization") ?? "";
+    if (mode === "down") return new Response("down", { status: 500 });
+    return json({ state: "ok", map: { checkedAt: Date.now(), cols: 2, areas: [] } });
   }
   if (u.host !== "www.district.in") throw new Error(`test tried to reach ${u.host}`);
   const path = u.pathname.split("/").pop()!;
@@ -164,7 +173,7 @@ const show = listed.find((s) => s.chain === "PVR_INOX" && s.format === "2D")!;
 const other = listed.find((s) => s.chain === "CINEPOLIS")!;
 const seats = async (id: string, query = "") => {
   const res = await seatRoute(new Request(`http://x/api/seats/${id}${query}`), { params: Promise.resolve({ showId: id }) });
-  return { status: res.status, cache: res.headers.get("cache-control"), body: await res.json() };
+  return { status: res.status, cache: res.headers.get("cache-control"), cdn: res.headers.get("vercel-cdn-cache-control"), body: await res.json() };
 };
 await clearState();
 reset();
@@ -442,6 +451,22 @@ const hosted = await seats(seen.showId);
 ok(hosted.body.state === "ok" && hosted.body.saved === true && hosted.body.map.checkedAt === map.map.checkedAt, "hosted: a 12-minute-old map is shown, marked as saved", hosted.body);
 await db.update(schema.seatMaps).set({ fetchedAt: Date.now() - 61 * 60_000 });
 ok((await seats(seen.showId)).body.reason === "no-copy", "hosted: a map over an hour old is not shown");
+process.env.CRON_SECRET = "test-secret";
+const viaCollector = await seats(seen.showId);
+ok(viaCollector.body.state === "ok" && !viaCollector.body.saved && asCollector === "Bearer test-secret" && calls.join() === "collector", "hosted: opening a show asks the collector for its map", [viaCollector.body, calls]);
+ok(!!viaCollector.cdn?.includes("s-maxage=60") && viaCollector.cache === "no-store", "hosted: the CDN keeps a fresh map a minute, browsers do not", viaCollector);
+mode = "down";
+await db.update(schema.seatMaps).set({ fetchedAt: Date.now() - 12 * 60_000 });
+const older = await seats(seen.showId);
+ok(older.body.saved === true && !older.cdn, "hosted: collector down, the older map is shown as saved, not kept by the CDN", older);
+await db.delete(schema.seatMaps);
+const none = await seats(seen.showId);
+ok(none.body.reason === "busy" && !none.cdn, "hosted: collector down and no map: 'busy', which offers another try", none);
+mode = "ok";
+await db.insert(schema.seatMaps).values({ showId: seen.showId, result: map, fetchedAt: Date.now() - 60_000, expiresAt: Date.now() + 60_000 });
+reset();
+ok((await seats(seen.showId)).body.state === "ok" && calls.length === 0, "hosted: a map a minute old is served from the database");
+delete process.env.CRON_SECRET;
 ok((await refreshNow("testville", day, { force: true })) === null, "hosted: no forced fetch");
 ok((await ensureFresh("testville", day)).state === "old", "hosted: no data is 'old', never 'loading' or 'failed'");
 await db.insert(schema.fetchState).values({ key: `district:testville:${day}`, okAt: Date.now() - 2 * 3_600_000 });

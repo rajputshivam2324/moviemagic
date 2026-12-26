@@ -27,13 +27,21 @@ Google and other verified crawlers are not challenged.
 
 ## 3. Who collects the data
 
-The live site on Vercel only reads the database. It never asks District, whatever the traffic is
-(District refuses Vercel's servers). Two collectors write to the same Neon database:
+The live site on Vercel never asks District itself (District refuses Vercel's servers). When someone
+opens a show, its seat map comes from the first of these that has one:
+
+1. Vercel's CDN, which keeps a fresh map for a minute;
+2. the database, if it was read in the last two minutes;
+3. the seat map service on Google Cloud, which reads it from District, at most 600 maps an hour;
+4. a stored map up to an hour old, shown with its age. After that: choose a seat class.
+
+Everything else is read from the database. Two collectors write to the same Neon database:
 
 | Collector | Job | When (IST) |
 |---|---|---|
 | Google Cloud Run, Mumbai | `shows`: showtimes and prices, 10 cities, today and tomorrow | hourly, 07:00 to 23:00 |
-| | `seats`: up to 60 seat maps for popular films starting soon | :10, :30 and :50, 08:00 to 22:59 |
+| | `moviemagic-seat-maps`, a service: one show's seat map | when a visitor opens the show |
+| | `seats`: up to 60 maps for popular films, a reserve if the service cannot answer | :10, 08:00 to 22:59 |
 | | `nightly`: city list, all 7 days, clean-up | 01:35, 02:35, 03:35 |
 | | `india`: every other city (about 740), today and tomorrow, once a day each | :12 past each hour, except 01:00 to 03:59 |
 | Your laptop (`deploy/systemd`) | `offers`: gift card discounts, PVR's offer list | once a day, or when it is next on |
@@ -48,7 +56,7 @@ then 2 hours, then 12. Do not route around a refusal with proxies or changing ad
 
 Run it again after changing job code. It needs, once: the Run, Artifact Registry, Secret Manager and
 Cloud Scheduler services; a Docker repository `moviemagic` in `asia-south1`; the secret
-`moviemagic-database-url`; and the service accounts `moviemagic-collector` (may read that one
+`moviemagic-database-url` and `moviemagic-cron-secret` (the same `CRON_SECRET` as on Vercel); and the service accounts `moviemagic-collector` (may read that one
 secret) and `moviemagic-scheduler` (may start these jobs). Google gives three schedules free per
 billing account; the fourth costs about $0.10 a month.
 

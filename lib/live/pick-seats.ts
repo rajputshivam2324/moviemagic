@@ -10,8 +10,8 @@ export interface SeatCandidate {
 
 export const SEATS_FROM_MS = 30 * 60_000;
 export const SEATS_UNTIL_MS = 8 * 3_600_000;
-// The site shows a map for 60 minutes and runs are 20 apart: a map older than
-// this would expire before the run after next, so it counts as missing.
+// Runs are an hour apart and a stored map is shown for at most 60 minutes, so one
+// older than this counts as missing.
 export const SEATS_AGAIN_MS = 35 * 60_000;
 export const SEATS_PER_CINEMA = 2;
 

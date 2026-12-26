@@ -1,6 +1,7 @@
 // A show's seat map. A process that may ask District reads it when someone opens
-// the show (kept a minute, simultaneous visitors share one request) or on a
-// schedule; the hosted site only shows what was stored, with its age.
+// the show (kept two minutes, simultaneous visitors share one request) or on a
+// schedule. The hosted site asks the collector to read it, and falls back to the
+// stored map, with its age.
 import { and, eq, gt, inArray, isNotNull, lt, notExists, sql } from "drizzle-orm";
 import { db, schema } from "@/db/client";
 import { districtSeatLayout, districtSeatRef, parseSeatMap, type SeatRef } from "@/ingest/district-direct";
@@ -9,11 +10,12 @@ import { dayKeyIST } from "@/lib/format";
 import { getCityRow } from "@/lib/data/cities";
 import type { SeatMapResult } from "@/lib/data/view-types";
 import { blockSource, blockedSources } from "./state";
-import { mayAskDistrict } from "./host";
+import { COLLECTOR_URL, mayAskDistrict } from "./host";
 import { POPULAR } from "./popular";
 import { pickShows, SEATS_AGAIN_MS, SEATS_FROM_MS, SEATS_PER_CINEMA, SEATS_UNTIL_MS } from "./pick-seats";
 
-const KEEP_MS = 60_000;
+const KEEP_MS = 2 * 60_000;
+const COLLECTOR_MS = 20_000; // a cold start and a slow answer
 const RETRY_MS = 15_000; // after a failed read
 const SHOW_SAVED_MS = 60 * 60_000; // the oldest stored map the hosted site shows
 const PER_RUN = 60; // the most requests a scheduled run makes
@@ -55,6 +57,22 @@ async function load(showId: string, ref: SeatRef, citySlug: string, day: string)
   }
 }
 
+/** The hosted site's way to a map: the collector (scripts/seat-server.ts) reads and stores it. */
+async function askCollector(showId: string): Promise<SeatMapResult> {
+  const secret = process.env.CRON_SECRET;
+  if (!COLLECTOR_URL || !secret) return { state: "unavailable", reason: "no-copy" };
+  try {
+    const res = await fetch(`${COLLECTOR_URL}/seats/${showId}`, {
+      method: "POST", headers: { authorization: `Bearer ${secret}` }, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(COLLECTOR_MS),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return (await res.json()) as SeatMapResult;
+  } catch (e) {
+    console.error(`[seats] collector: ${e instanceof Error ? e.message : e}`);
+    return busy;
+  }
+}
+
 /** null = no such show. Upstream ids come only from our own database. */
 export async function getSeatMap(showId: string): Promise<SeatMapResult | null> {
   if (!/^[A-Za-z0-9-]{1,64}$/.test(showId)) return null;
@@ -70,28 +88,22 @@ export async function getSeatMap(showId: string): Promise<SeatMapResult | null> 
   const ref = districtSeatRef(show.link);
   if (!ref) return { state: "unavailable", reason: "not-offered" };
 
-  const fetches = mayAskDistrict();
-  const [kept] = await db
-    .select()
-    .from(schema.seatMaps)
-    .where(
-      and(
-        eq(schema.seatMaps.showId, showId),
-        fetches ? gt(schema.seatMaps.expiresAt, Date.now()) : gt(schema.seatMaps.fetchedAt, Date.now() - SHOW_SAVED_MS),
-      ),
-    );
-  if (!fetches) {
-    if (!kept || (kept.result.state === "unavailable" && kept.result.reason === "busy")) return { state: "unavailable", reason: "no-copy" };
-    return kept.result.state === "ok" ? { ...kept.result, saved: true } : kept.result;
+  const [kept] = await db.select().from(schema.seatMaps).where(eq(schema.seatMaps.showId, showId));
+  if (kept && kept.expiresAt > Date.now() && kept.fetchedAt > Date.now() - KEEP_MS) return kept.result;
+  const here = mayAskDistrict();
+  let result: SeatMapResult = busy; // a read that just failed is not repeated yet
+  if (!kept || kept.expiresAt <= Date.now()) {
+    let work = pending.get(showId);
+    if (!work) {
+      work = (here ? load(showId, ref, show.city, dayKeyIST(show.startsAt)) : askCollector(showId)).finally(() => pending.delete(showId));
+      pending.set(showId, work);
+    }
+    result = await work;
   }
-  if (kept) return kept.result;
-
-  let work = pending.get(showId);
-  if (!work) {
-    work = load(showId, ref, show.city, dayKeyIST(show.startsAt)).finally(() => pending.delete(showId));
-    pending.set(showId, work);
-  }
-  return work;
+  // no new map: an older one, with its age, beats none
+  const failed = result.state === "unavailable" && (result.reason === "busy" || result.reason === "no-copy");
+  if (failed && kept?.result.state === "ok" && kept.fetchedAt > Date.now() - SHOW_SAVED_MS) return { ...kept.result, saved: true };
+  return result;
 }
 
 /** The shows worth reading now. The database ranks and trims first, so only a few
